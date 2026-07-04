@@ -1,0 +1,76 @@
+/**
+ * Comment threads: create (with mention notifications), list, resolve,
+ * delete. Mentions are user ids supplied by the client mention picker.
+ */
+import { Types } from 'mongoose';
+import { commentRepository } from '../repositories/comment.repository';
+import { notificationRepository } from '../repositories/notification.repository';
+import { assertAccess } from './board.service';
+import { ApiError } from '../utils/apiError';
+import type { IComment } from '../models/comment.model';
+
+export const commentService = {
+  async list(boardId: string, userId: string): Promise<IComment[]> {
+    await assertAccess(boardId, userId);
+    return commentRepository.findByBoard(boardId);
+  },
+
+  async create(
+    boardId: string,
+    userId: string,
+    input: { body: string; parent?: string; elementId?: string; mentions?: string[] },
+  ): Promise<IComment> {
+    const { board } = await assertAccess(boardId, userId);
+
+    const comment = await commentRepository.create({
+      board: new Types.ObjectId(boardId),
+      author: new Types.ObjectId(userId),
+      parent: input.parent ? new Types.ObjectId(input.parent) : null,
+      elementId: input.elementId,
+      body: input.body,
+      mentions: (input.mentions ?? []).map((id) => new Types.ObjectId(id)),
+    });
+
+    await Promise.all(
+      (input.mentions ?? [])
+        .filter((id) => id !== userId)
+        .map((id) =>
+          notificationRepository.create({
+            recipient: new Types.ObjectId(id),
+            actor: new Types.ObjectId(userId),
+            kind: 'mention',
+            board: board._id,
+            message: `mentioned you on "${board.name}"`,
+          }),
+        ),
+    );
+
+    return comment.populate('author', 'name email avatarUrl');
+  },
+
+  async setResolved(
+    boardId: string,
+    userId: string,
+    commentId: string,
+    isResolved: boolean,
+  ): Promise<IComment> {
+    await assertAccess(boardId, userId);
+    const comment = await commentRepository.updateById(commentId, { isResolved });
+    if (!comment || comment.board.toString() !== boardId) {
+      throw ApiError.notFound('Comment not found');
+    }
+    return comment;
+  },
+
+  async remove(boardId: string, userId: string, commentId: string): Promise<void> {
+    await assertAccess(boardId, userId);
+    const comment = await commentRepository.findById(commentId);
+    if (!comment || comment.board.toString() !== boardId) {
+      throw ApiError.notFound('Comment not found');
+    }
+    if (comment.author.toString() !== userId) {
+      throw ApiError.forbidden('Only the author can delete a comment');
+    }
+    await commentRepository.deleteMany({ $or: [{ _id: commentId }, { parent: commentId }] });
+  },
+};
