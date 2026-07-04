@@ -1,0 +1,66 @@
+/**
+ * Centralized, validated environment configuration.
+ * Every env read in the app goes through this module — never `process.env` directly.
+ */
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+/** Read a required variable; throw at boot rather than fail at runtime. */
+const required = (key: string): string => {
+  const value = process.env[key];
+  if (!value) throw new Error(`Missing required environment variable: ${key}`);
+  return value;
+};
+
+/** Read an optional variable, empty string treated as absent. */
+const optional = (key: string, fallback = ''): string => process.env[key] || fallback;
+
+export const env = {
+  nodeEnv: optional('NODE_ENV', 'development'),
+  isProduction: optional('NODE_ENV') === 'production',
+  port: Number(optional('PORT', '5000')),
+  clientUrl: optional('CLIENT_URL', 'http://localhost:5173'),
+
+  mongoUri: optional('MONGODB_URI', 'mongodb://127.0.0.1:27017/diagramos'),
+  redisUrl: optional('REDIS_URL'),
+
+  jwt: {
+    accessSecret: required('JWT_ACCESS_SECRET'),
+    refreshSecret: required('JWT_REFRESH_SECRET'),
+    accessExpires: optional('JWT_ACCESS_EXPIRES', '15m'),
+    refreshExpires: optional('JWT_REFRESH_EXPIRES', '7d'),
+  },
+
+  googleDrive: {
+    clientEmail: optional('GOOGLE_DRIVE_CLIENT_EMAIL'),
+    // Private keys pasted into .env have literal `\n` sequences — restore real newlines.
+    privateKey: optional('GOOGLE_DRIVE_PRIVATE_KEY').replace(/\\n/g, '\n'),
+    folderId: optional('GOOGLE_DRIVE_FOLDER_ID'),
+    get enabled(): boolean {
+      return Boolean(this.clientEmail && this.privateKey);
+    },
+  },
+
+  smtp: {
+    host: optional('SMTP_HOST'),
+    port: Number(optional('SMTP_PORT', '587')),
+    user: optional('SMTP_USER'),
+    pass: optional('SMTP_PASS'),
+    from: optional('EMAIL_FROM', 'DiagramOS <no-reply@diagramos.dev>'),
+    get enabled(): boolean {
+      return Boolean(this.host && this.user);
+    },
+  },
+
+  oauth: {
+    google: {
+      clientId: optional('GOOGLE_CLIENT_ID'),
+      clientSecret: optional('GOOGLE_CLIENT_SECRET'),
+    },
+    github: {
+      clientId: optional('GITHUB_CLIENT_ID'),
+      clientSecret: optional('GITHUB_CLIENT_SECRET'),
+    },
+  },
+} as const;
