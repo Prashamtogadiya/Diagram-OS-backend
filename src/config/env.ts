@@ -33,12 +33,15 @@ export const env = {
   },
 
   googleDrive: {
-    clientEmail: optional('GOOGLE_DRIVE_CLIENT_EMAIL'),
-    // Private keys pasted into .env have literal `\n` sequences — restore real newlines.
-    privateKey: optional('GOOGLE_DRIVE_PRIVATE_KEY').replace(/\\n/g, '\n'),
+    // OAuth2 (user account) flow — client credentials + a long-lived
+    // refresh token minted once via the OAuth playground / consent screen.
+    clientId: optional('GOOGLE_DRIVE_CLIENT_ID'),
+    clientSecret: optional('GOOGLE_DRIVE_CLIENT_SECRET'),
+    refreshToken: optional('GOOGLE_DRIVE_REFRESH_TOKEN'),
+    redirectUri: optional('GOOGLE_DRIVE_REDIRECT_URI', 'https://developers.google.com/oauthplayground'),
     folderId: optional('GOOGLE_DRIVE_FOLDER_ID'),
     get enabled(): boolean {
-      return Boolean(this.clientEmail && this.privateKey);
+      return Boolean(this.clientId && this.clientSecret && this.refreshToken);
     },
   },
 
