@@ -40,6 +40,33 @@ class UserRepository extends BaseRepository<IUser> {
       .exec();
   }
 
+  /**
+   * Atomically consume a refresh-token hash. Returns false when the hash
+   * was not present (already rotated or never issued). Atomic ops avoid
+   * the optimistic-lock VersionError that doc.save() hits when two
+   * refresh requests race on the same user.
+   */
+  async consumeRefreshHash(id: string, hash: string): Promise<boolean> {
+    const res = await User.updateOne(
+      { _id: id, refreshTokenHashes: hash },
+      { $pull: { refreshTokenHashes: hash } },
+    ).exec();
+    return res.modifiedCount === 1;
+  }
+
+  /** Append a refresh hash, keeping only the newest `max` sessions. */
+  async pushRefreshHash(id: string, hash: string, max: number): Promise<void> {
+    await User.updateOne(
+      { _id: id },
+      { $push: { refreshTokenHashes: { $each: [hash], $slice: -max } } },
+    ).exec();
+  }
+
+  /** Drop every session (token reuse detected / password reset). */
+  async clearRefreshHashes(id: string): Promise<void> {
+    await User.updateOne({ _id: id }, { $set: { refreshTokenHashes: [] } }).exec();
+  }
+
   searchByNameOrEmail(query: string, limit = 8): Promise<IUser[]> {
     const rx = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     return User.find({ $or: [{ name: rx }, { email: rx }] })

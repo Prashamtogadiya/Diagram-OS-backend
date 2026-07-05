@@ -25,16 +25,17 @@ export interface AuthResult {
   refreshToken: string;
 }
 
-/** Issue a token pair and persist the refresh hash (capped session list). */
+/**
+ * Issue a token pair and persist the refresh hash (capped session list).
+ * Uses an atomic $push — never doc.save() — so concurrent auth requests
+ * can't collide on the document version.
+ */
 const issueTokens = async (user: IUser): Promise<AuthResult> => {
   const payload = { sub: user._id.toString(), email: user.email };
   const accessToken = signAccessToken(payload);
   const refreshToken = signRefreshToken(payload);
 
-  user.refreshTokenHashes = [...(user.refreshTokenHashes ?? []), hashToken(refreshToken)].slice(
-    -MAX_SESSIONS,
-  );
-  await user.save();
+  await userRepository.pushRefreshHash(user._id.toString(), hashToken(refreshToken), MAX_SESSIONS);
 
   return { user: toUserDto(user), accessToken, refreshToken };
 };
@@ -74,18 +75,17 @@ export const authService = {
   /** Rotate the refresh token: reject reuse, swap hash, issue new pair. */
   async refresh(refreshToken: string): Promise<AuthResult> {
     const payload = verifyRefreshToken(refreshToken);
-    const user = await userRepository.findByIdWithTokens(payload.sub);
+    const user = await userRepository.findById(payload.sub);
     if (!user) throw ApiError.unauthorized('Account no longer exists');
 
-    const presentedHash = hashToken(refreshToken);
-    if (!user.refreshTokenHashes.includes(presentedHash)) {
+    // Atomic consume: only one concurrent request can win the hash.
+    const consumed = await userRepository.consumeRefreshHash(payload.sub, hashToken(refreshToken));
+    if (!consumed) {
       // Possible token theft — invalidate every session for this user.
-      user.refreshTokenHashes = [];
-      await user.save();
+      await userRepository.clearRefreshHashes(payload.sub);
       throw ApiError.unauthorized('Refresh token reuse detected');
     }
 
-    user.refreshTokenHashes = user.refreshTokenHashes.filter((h) => h !== presentedHash);
     return issueTokens(user);
   },
 
@@ -93,11 +93,7 @@ export const authService = {
     if (!refreshToken) return;
     try {
       const payload = verifyRefreshToken(refreshToken);
-      const user = await userRepository.findByIdWithTokens(payload.sub);
-      if (!user) return;
-      const presentedHash = hashToken(refreshToken);
-      user.refreshTokenHashes = user.refreshTokenHashes.filter((h) => h !== presentedHash);
-      await user.save();
+      await userRepository.consumeRefreshHash(payload.sub, hashToken(refreshToken));
     } catch {
       // Expired/invalid token on logout is not an error.
     }

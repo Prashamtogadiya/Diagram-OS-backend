@@ -5,7 +5,7 @@
  *
  * Current job: `email` — transactional email delivery off the request path.
  */
-import { Queue, Worker } from 'bullmq';
+import { Queue, Worker, type ConnectionOptions } from 'bullmq';
 import { redis } from '../config/redis';
 import { logger } from '../config/logger';
 import { sendEmail } from '../utils/email';
@@ -17,7 +17,9 @@ interface EmailJobData {
 }
 
 // BullMQ duplicates the shared ioredis connection internally as needed.
-const connection = redis;
+// Cast bridges the nominal type gap between our ioredis and the copy
+// nested inside bullmq's node_modules — same runtime interface.
+const connection = redis as unknown as ConnectionOptions | null;
 
 const emailQueue = connection ? new Queue<EmailJobData>('email', { connection }) : null;
 
