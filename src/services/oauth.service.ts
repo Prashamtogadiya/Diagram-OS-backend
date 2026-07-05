@@ -13,6 +13,8 @@ import { toUserDto } from './dto';
 import type { AuthResult } from './auth.service';
 import type { IUser } from '../models/user.model';
 
+const MAX_SESSIONS = 5;
+
 interface OAuthProfile {
   email: string;
   name: string;
@@ -92,8 +94,9 @@ const loginWithProfile = async (
   const payload = { sub: user._id.toString(), email: user.email };
   const accessToken = signAccessToken(payload);
   const refreshToken = signRefreshToken(payload);
-  user.refreshTokenHashes = [...(user.refreshTokenHashes ?? []), hashToken(refreshToken)].slice(-5);
-  await user.save();
+  // Atomic $push — avoids the doc-version race a plain save() hits when
+  // two requests touch the same user concurrently.
+  await userRepository.pushRefreshHash(user._id.toString(), hashToken(refreshToken), MAX_SESSIONS);
 
   return { user: toUserDto(user), accessToken, refreshToken };
 };

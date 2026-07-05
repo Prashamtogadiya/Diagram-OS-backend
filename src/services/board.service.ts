@@ -11,6 +11,10 @@ import { invitationRepository } from '../repositories/invitation.repository';
 import { notificationRepository } from '../repositories/notification.repository';
 import { userRepository } from '../repositories/user.repository';
 import { ApiError } from '../utils/apiError';
+import { emailTemplate } from '../utils/email';
+import { enqueueEmail } from '../jobs/queue';
+import { env } from '../config/env';
+import { logger } from '../config/logger';
 import { toBoardDto, toCanvasElement, type BoardDto } from './dto';
 import type { IBoard } from '../models/board.model';
 import type { BoardRole } from '../types';
@@ -126,7 +130,12 @@ export const boardService = {
     ]);
   },
 
-  /** Invite by email; notifies existing users, stores a pending invitation. */
+  /**
+   * Invite by email: stores a pending invitation, notifies existing users
+   * in-app, and always emails the invitee (their only signal if they
+   * don't have an account yet — the in-app notification can't reach
+   * someone who has never signed in).
+   */
   async invite(
     boardId: string,
     userId: string,
@@ -140,15 +149,24 @@ export const boardService = {
       throw ApiError.conflict('User is already a member of this board');
     }
 
+    // Inviting an email that already has a pending invitation is a
+    // resend, not a conflict — otherwise a first attempt whose email
+    // never arrived (bad SMTP config, spam filter, etc.) can never be
+    // retried; every later click just repeats "already pending" forever.
     const existing = await invitationRepository.findOne({ board: boardId, email });
-    if (existing?.status === 'pending') throw ApiError.conflict('Invitation already pending');
     if (existing) await invitationRepository.deleteById(existing._id.toString());
 
-    await invitationRepository.create({
+    const invitation = await invitationRepository.create({
       board: board._id,
       invitedBy: new Types.ObjectId(userId),
       email,
       role,
+    });
+    logger.info(existing ? 'Board invitation resent' : 'Board invitation created', {
+      board: boardId,
+      email,
+      role,
+      invitedBy: userId,
     });
 
     if (invitee) {
@@ -160,16 +178,39 @@ export const boardService = {
         message: `invited you to "${board.name}"`,
       });
     }
+
+    const inviter = await userRepository.findById(userId);
+    const inviterName = inviter?.name ?? 'Someone';
+    // Deep-links straight to this invitation; the frontend accepts it and
+    // drops the visitor onto the board itself, not just the homepage.
+    const inviteUrl = `${env.clientUrl}/invite/${invitation._id.toString()}`;
+    // enqueueEmail never throws — a broken mail server must not fail an
+    // invite that already succeeded in the database.
+    await enqueueEmail({
+      to: email,
+      subject: `${inviterName} invited you to "${board.name}" on DiagramOS`,
+      html: emailTemplate(
+        "You've been invited",
+        `${inviterName} invited you to collaborate on "${board.name}" as ${role}. Sign in — or create a free account — with this email address (${email}) to open it.`,
+        inviteUrl,
+        'Open the board',
+      ),
+    });
   },
 
-  async respondToInvitation(invitationId: string, userId: string, accept: boolean): Promise<void> {
+  /** Returns the board id so the caller can navigate straight there on accept. */
+  async respondToInvitation(
+    invitationId: string,
+    userId: string,
+    accept: boolean,
+  ): Promise<{ boardId: string }> {
     const invitation = await invitationRepository.findById(invitationId);
     if (!invitation || invitation.status !== 'pending') {
       throw ApiError.notFound('Invitation not found');
     }
     const user = await userRepository.findById(userId);
     if (!user || user.email !== invitation.email) {
-      throw ApiError.forbidden('This invitation is not addressed to you');
+      throw ApiError.forbidden(`This invitation was sent to ${invitation.email} — sign in with that email to accept it`);
     }
 
     invitation.status = accept ? 'accepted' : 'declined';
@@ -180,6 +221,30 @@ export const boardService = {
         $addToSet: { members: { user: user._id, role: invitation.role } },
       });
     }
+    logger.info(`Board invitation ${invitation.status}`, {
+      invitation: invitationId,
+      board: invitation.board.toString(),
+      userId,
+    });
+    return { boardId: invitation.board.toString() };
+  },
+
+  /**
+   * Public-ish preview for the /invite/:id landing page — just enough
+   * (board name, inviter, target email) to show "You're invited to X by
+   * Y" before the visitor has signed in. Never exposes anything else.
+   */
+  async previewInvitation(invitationId: string): Promise<{ boardName: string; inviterName: string; email: string; status: string }> {
+    const invitation = await invitationRepository.findById(invitationId);
+    if (!invitation) throw ApiError.notFound('Invitation not found');
+    const board = await boardRepository.findById(invitation.board.toString());
+    const inviter = await userRepository.findById(invitation.invitedBy.toString());
+    return {
+      boardName: board?.name ?? 'a board',
+      inviterName: inviter?.name ?? 'Someone',
+      email: invitation.email,
+      status: invitation.status,
+    };
   },
 
   async listMyInvitations(userId: string) {

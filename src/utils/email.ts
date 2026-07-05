@@ -15,6 +15,17 @@ const transporter: Transporter | null = env.smtp.enabled
     })
   : null;
 
+if (transporter) {
+  // Catches bad host/auth at boot instead of on the first real invite —
+  // createTransport() never validates the connection by itself.
+  transporter
+    .verify()
+    .then(() => logger.info(`SMTP ready (${env.smtp.host}:${env.smtp.port}, from=${env.smtp.from})`))
+    .catch((err: Error) => logger.error('SMTP verification failed — emails will not send', { error: err.message }));
+} else {
+  logger.warn('SMTP not configured — emails are logged to console, not delivered');
+}
+
 interface EmailOptions {
   to: string;
   subject: string;
@@ -26,7 +37,16 @@ export const sendEmail = async ({ to, subject, html }: EmailOptions): Promise<vo
     logger.info(`[email:dev] to=${to} subject="${subject}"`, { html });
     return;
   }
-  await transporter.sendMail({ from: env.smtp.from, to, subject, html });
+  try {
+    const info = await transporter.sendMail({ from: env.smtp.from, to, subject, html });
+    logger.info('Email sent', { to, subject, messageId: info.messageId });
+  } catch (err) {
+    // Surfaced so callers can decide whether a failed send should block
+    // the request — logged here first since this is the one place we
+    // know the actual SMTP response.
+    logger.error('Email send failed', { to, subject, error: (err as Error).message });
+    throw err;
+  }
 };
 
 /** Minimal branded template shared by all transactional emails. */

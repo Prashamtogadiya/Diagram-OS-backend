@@ -12,6 +12,7 @@ import { emailTemplate } from '../utils/email';
 import { enqueueEmail } from '../jobs/queue';
 import { ApiError } from '../utils/apiError';
 import { env } from '../config/env';
+import { logger } from '../config/logger';
 import { toUserDto, type UserDto } from './dto';
 import type { IUser } from '../models/user.model';
 
@@ -61,14 +62,17 @@ export const authService = {
 
     const user = await userRepository.create({ name, email, password, provider: 'local' });
     await sendVerificationEmail(user);
+    logger.info('User signed up', { userId: user._id.toString(), email });
     return issueTokens(user);
   },
 
   async login(email: string, password: string): Promise<AuthResult> {
     const user = await userRepository.findByEmailWithPassword(email);
     if (!user || !(await user.comparePassword(password))) {
+      logger.warn('Failed login attempt', { email });
       throw ApiError.unauthorized('Invalid email or password');
     }
+    logger.info('User logged in', { userId: user._id.toString(), email });
     return issueTokens(user);
   },
 
@@ -83,6 +87,7 @@ export const authService = {
     if (!consumed) {
       // Possible token theft — invalidate every session for this user.
       await userRepository.clearRefreshHashes(payload.sub);
+      logger.warn('Refresh token reuse detected — all sessions cleared', { userId: payload.sub });
       throw ApiError.unauthorized('Refresh token reuse detected');
     }
 

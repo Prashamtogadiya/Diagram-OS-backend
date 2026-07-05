@@ -20,6 +20,11 @@ import {
 
 export const boardRoutes = Router();
 
+// Public: lets the /invite/:id landing page show "You're invited to X by
+// Y" before the visitor has signed in. Registered ahead of the blanket
+// requireAuth below so this one route alone skips it.
+boardRoutes.get('/invitations/:invitationId/preview', boardController.previewInvitation);
+
 boardRoutes.use(requireAuth);
 
 // Lifecycle

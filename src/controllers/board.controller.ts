@@ -1,7 +1,7 @@
 /**
  * Board HTTP layer: lifecycle, sharing, scene, versions, analytics.
  */
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { boardService } from '../services/board.service';
 import { elementService } from '../services/element.service';
 import { versionService } from '../services/version.service';
@@ -72,8 +72,12 @@ export const boardController = {
   }),
 
   respondToInvitation: catchAsync(async (req: AuthRequest, res: Response) => {
-    await boardService.respondToInvitation(req.params.invitationId, uid(req), req.body.accept);
-    res.json({ success: true, data: null });
+    const result = await boardService.respondToInvitation(req.params.invitationId, uid(req), req.body.accept);
+    res.json({ success: true, data: result });
+  }),
+
+  previewInvitation: catchAsync(async (req: Request, res: Response) => {
+    res.json({ success: true, data: await boardService.previewInvitation(req.params.invitationId) });
   }),
 
   removeMember: catchAsync(async (req: AuthRequest, res: Response) => {

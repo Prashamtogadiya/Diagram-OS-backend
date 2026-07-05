@@ -25,18 +25,29 @@ const emailQueue = connection ? new Queue<EmailJobData>('email', { connection })
 
 export const startWorkers = (): void => {
   if (!connection) return;
-  new Worker<EmailJobData>(
+  const worker = new Worker<EmailJobData>(
     'email',
     async (job) => {
       await sendEmail(job.data);
     },
     { connection },
   );
+  worker.on('failed', (job, err) => {
+    logger.error('Email job failed', { to: job?.data.to, attempt: job?.attemptsMade, error: err.message });
+  });
   logger.info('BullMQ workers started');
 };
 
-/** Queue an email when Redis is available; send inline otherwise. */
+/**
+ * Queue an email when Redis is available; send inline otherwise.
+ * Delivery failures are logged but never thrown — a broken mail server
+ * must not fail the signup/invite/reset request that triggered it.
+ */
 export const enqueueEmail = async (data: EmailJobData): Promise<void> => {
-  if (emailQueue) await emailQueue.add('send', data, { attempts: 3, backoff: { type: 'exponential', delay: 2000 } });
-  else await sendEmail(data);
+  try {
+    if (emailQueue) await emailQueue.add('send', data, { attempts: 3, backoff: { type: 'exponential', delay: 2000 } });
+    else await sendEmail(data);
+  } catch (err) {
+    logger.error('Failed to queue/send email', { to: data.to, subject: data.subject, error: (err as Error).message });
+  }
 };

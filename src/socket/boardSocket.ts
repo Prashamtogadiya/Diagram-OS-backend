@@ -8,6 +8,7 @@
  */
 import type { Server } from 'socket.io';
 import { logger } from '../config/logger';
+import { assertAccess } from '../services/board.service';
 import type { AuthedSocket } from './socketAuth';
 
 interface PresenceUser {
@@ -46,21 +47,32 @@ export const registerBoardHandlers = (io: Server, socket: AuthedSocket): void =>
 
   socket.on('board:join', (boardId: string) => {
     if (typeof boardId !== 'string') return;
-    leaveBoard();
-    joinedBoard = boardId;
-    socket.join(room(boardId));
 
-    const members = presence.get(boardId) ?? new Map<string, PresenceUser>();
-    members.set(socket.id, {
-      userId: socket.userId,
-      name: socket.userName ?? 'Anonymous',
-      color: colorFor(socket.userId),
-      socketId: socket.id,
-    });
-    presence.set(boardId, members);
+    // Membership check — without this, any authenticated user who knows
+    // or guesses a board id could join its room and see live cursors and
+    // edits, bypassing the REST API's own access control entirely.
+    void assertAccess(boardId, socket.userId)
+      .then(() => {
+        leaveBoard();
+        joinedBoard = boardId;
+        socket.join(room(boardId));
 
-    io.to(room(boardId)).emit('presence:list', [...members.values()]);
-    logger.debug(`socket ${socket.id} joined board ${boardId}`);
+        const members = presence.get(boardId) ?? new Map<string, PresenceUser>();
+        members.set(socket.id, {
+          userId: socket.userId,
+          name: socket.userName ?? 'Anonymous',
+          color: colorFor(socket.userId),
+          socketId: socket.id,
+        });
+        presence.set(boardId, members);
+
+        io.to(room(boardId)).emit('presence:list', [...members.values()]);
+        logger.debug(`socket ${socket.id} joined board ${boardId}`);
+      })
+      .catch(() => {
+        logger.warn('Rejected board:join — no access', { userId: socket.userId, boardId });
+        socket.emit('board:join-error', { boardId });
+      });
   });
 
   socket.on('board:leave', leaveBoard);
