@@ -14,14 +14,27 @@ export const commentController = {
   }),
 
   create: catchAsync(async (req: AuthRequest, res: Response) => {
-    const { body, parent, elementId, mentions } = req.body;
+    const { body, parent, elementId, x, y, mentions } = req.body;
     const data = await commentService.create(req.params.boardId, uid(req), {
       body,
       parent,
       elementId,
+      x,
+      y,
       mentions,
     });
     res.status(201).json({ success: true, data });
+  }),
+
+  move: catchAsync(async (req: AuthRequest, res: Response) => {
+    const data = await commentService.move(
+      req.params.boardId,
+      uid(req),
+      req.params.commentId,
+      Number(req.body.x),
+      Number(req.body.y),
+    );
+    res.json({ success: true, data });
   }),
 
   resolve: catchAsync(async (req: AuthRequest, res: Response) => {

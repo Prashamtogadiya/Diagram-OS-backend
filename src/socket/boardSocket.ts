@@ -90,6 +90,8 @@ export const registerBoardHandlers = (io: Server, socket: AuthedSocket): void =>
   relay('board:locked'); // { isLocked }
   relay('typing'); // { elementId, socketId }
   relay('comment:new'); // populated comment
+  relay('comment:update'); // populated comment (moved / resolved)
+  relay('comment:delete'); // { id }
   relay('presentation:sync'); // { slideIndex, laser: {x,y} | null }
 
   socket.on('disconnect', leaveBoard);

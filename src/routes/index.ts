@@ -7,6 +7,7 @@ import { userRoutes } from './user.routes';
 import { boardRoutes } from './board.routes';
 import { notificationRoutes } from './notification.routes';
 import { templateRoutes } from './template.routes';
+import { fileRoutes } from './file.routes';
 
 export const apiRouter = Router();
 
@@ -19,3 +20,4 @@ apiRouter.use('/users', userRoutes);
 apiRouter.use('/boards', boardRoutes);
 apiRouter.use('/notifications', notificationRoutes);
 apiRouter.use('/templates', templateRoutes);
+apiRouter.use('/files', fileRoutes);

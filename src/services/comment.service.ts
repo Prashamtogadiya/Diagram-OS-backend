@@ -18,7 +18,7 @@ export const commentService = {
   async create(
     boardId: string,
     userId: string,
-    input: { body: string; parent?: string; elementId?: string; mentions?: string[] },
+    input: { body: string; parent?: string; elementId?: string; x?: number; y?: number; mentions?: string[] },
   ): Promise<IComment> {
     const { board } = await assertAccess(boardId, userId);
 
@@ -27,6 +27,9 @@ export const commentService = {
       author: new Types.ObjectId(userId),
       parent: input.parent ? new Types.ObjectId(input.parent) : null,
       elementId: input.elementId,
+      // Replies never carry a pin; only top-level pins do.
+      x: input.parent ? undefined : input.x,
+      y: input.parent ? undefined : input.y,
       body: input.body,
       mentions: (input.mentions ?? []).map((id) => new Types.ObjectId(id)),
     });
@@ -56,6 +59,22 @@ export const commentService = {
   ): Promise<IComment> {
     await assertAccess(boardId, userId);
     const comment = await commentRepository.updateById(commentId, { isResolved });
+    if (!comment || comment.board.toString() !== boardId) {
+      throw ApiError.notFound('Comment not found');
+    }
+    return comment;
+  },
+
+  /** Reposition a canvas pin. Any board editor can drag it. */
+  async move(
+    boardId: string,
+    userId: string,
+    commentId: string,
+    x: number,
+    y: number,
+  ): Promise<IComment> {
+    await assertAccess(boardId, userId, 'editor');
+    const comment = await commentRepository.updateById(commentId, { x, y });
     if (!comment || comment.board.toString() !== boardId) {
       throw ApiError.notFound('Comment not found');
     }

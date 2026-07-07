@@ -28,12 +28,13 @@ const buildClient = (): drive_v3.Drive | null => {
 export const drive: drive_v3.Drive | null = buildClient();
 
 /**
- * Publicly embeddable URL for a Drive image file id.
+ * Same-origin URL for a stored Drive image file id.
  *
- * The old `uc?id=` endpoint now 403s when loaded from an <img> tag (Drive
- * blocks hotlinking / interstitials it). The `thumbnail` endpoint is the
- * supported way to embed a public Drive image and takes a size hint
- * (`sz=w<width>`) so we serve a reasonably sized asset, not the original.
+ * Google's own `uc?id=` / `thumbnail?id=` endpoints intermittently 401/403
+ * when hot-linked from an <img> tag (interstitials, hotlink + rate limits,
+ * propagation lag on freshly created files). Instead we point the browser at
+ * our own proxy (see routes/files.routes), which streams the file server-side
+ * with the OAuth credentials — no public-link dependency, no 403s. Relative
+ * so it works behind the dev proxy and in production alike.
  */
-export const drivePublicUrl = (fileId: string): string =>
-  `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`;
+export const drivePublicUrl = (fileId: string): string => `/api/files/drive/${fileId}`;

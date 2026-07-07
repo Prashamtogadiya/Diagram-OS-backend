@@ -15,6 +15,7 @@ import {
   inviteRules,
   syncSceneRules,
   createCommentRules,
+  moveCommentRules,
   createVersionRules,
   searchRules,
 } from '../validators/board.validator';
@@ -59,6 +60,7 @@ boardRoutes.put('/:boardId/elements', validate(syncSceneRules), boardController.
 boardRoutes.get('/:boardId/comments', validate(boardIdRule), commentController.list);
 boardRoutes.post('/:boardId/comments', validate(createCommentRules), commentController.create);
 boardRoutes.patch('/:boardId/comments/:commentId/resolve', validate(boardIdRule), commentController.resolve);
+boardRoutes.patch('/:boardId/comments/:commentId/position', validate(moveCommentRules), commentController.move);
 boardRoutes.delete('/:boardId/comments/:commentId', validate(boardIdRule), commentController.remove);
 
 // Versions

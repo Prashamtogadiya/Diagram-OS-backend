@@ -30,4 +30,20 @@ export const uploadService = {
 
     return drivePublicUrl(fileId);
   },
+
+  /**
+   * Open a read stream for a stored Drive file. Runs server-side with the
+   * OAuth credentials, so it never hits the 401/403 that hot-linking the
+   * public Drive URL from an <img> does.
+   */
+  async streamImage(fileId: string): Promise<{ stream: Readable; mimeType: string }> {
+    if (!drive) throw ApiError.unavailable('File storage is not configured (Google Drive)');
+
+    const res = await drive.files.get(
+      { fileId, alt: 'media' },
+      { responseType: 'stream' },
+    );
+    const mimeType = (res.headers['content-type'] as string | undefined) ?? 'image/jpeg';
+    return { stream: res.data as unknown as Readable, mimeType };
+  },
 };

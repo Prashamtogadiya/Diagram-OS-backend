@@ -40,7 +40,16 @@ export const createCommentRules = [
   body('body').trim().isLength({ min: 1, max: 2000 }).withMessage('Comment body required'),
   body('parent').optional().isMongoId(),
   body('elementId').optional().isString(),
+  body('x').optional().isNumeric(),
+  body('y').optional().isNumeric(),
   body('mentions').optional().isArray({ max: 20 }),
+];
+
+export const moveCommentRules = [
+  ...boardIdRule,
+  param('commentId').isMongoId().withMessage('Invalid comment id'),
+  body('x').isNumeric().withMessage('x is required'),
+  body('y').isNumeric().withMessage('y is required'),
 ];
 
 export const createVersionRules = [
