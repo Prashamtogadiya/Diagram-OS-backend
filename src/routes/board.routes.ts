@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { boardController } from '../controllers/board.controller';
 import { commentController } from '../controllers/comment.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
+import { uploadImage } from '../middlewares/upload.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import {
   boardIdRule,
@@ -34,6 +35,12 @@ boardRoutes.post('/', validate(createBoardRules), boardController.create);
 boardRoutes.get('/:boardId', validate(boardIdRule), boardController.get);
 boardRoutes.patch('/:boardId', validate(updateBoardRules), boardController.update);
 boardRoutes.delete('/:boardId', validate(boardIdRule), boardController.remove);
+boardRoutes.post(
+  '/:boardId/thumbnail',
+  validate(boardIdRule),
+  uploadImage.single('thumbnail'),
+  boardController.uploadThumbnail,
+);
 boardRoutes.post('/:boardId/archive', validate(boardIdRule), boardController.archive);
 boardRoutes.post('/:boardId/star', validate(boardIdRule), boardController.star);
 boardRoutes.post('/:boardId/duplicate', validate(boardIdRule), boardController.duplicate);

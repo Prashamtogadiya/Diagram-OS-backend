@@ -7,6 +7,7 @@ import { elementService } from '../services/element.service';
 import { versionService } from '../services/version.service';
 import { analyticsService } from '../services/analytics.service';
 import { catchAsync } from '../utils/catchAsync';
+import { ApiError } from '../utils/apiError';
 import type { AuthRequest } from '../types';
 
 const uid = (req: AuthRequest): string => req.userId as string;
@@ -40,6 +41,17 @@ export const boardController = {
       tags,
       isLocked,
     });
+    res.json({ success: true, data });
+  }),
+
+  uploadThumbnail: catchAsync(async (req: AuthRequest, res: Response) => {
+    if (!req.file) throw ApiError.badRequest('No file uploaded');
+    const data = await boardService.updateThumbnail(
+      req.params.boardId,
+      uid(req),
+      req.file.buffer,
+      req.file.mimetype,
+    );
     res.json({ success: true, data });
   }),
 

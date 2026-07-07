@@ -27,6 +27,13 @@ const buildClient = (): drive_v3.Drive | null => {
 
 export const drive: drive_v3.Drive | null = buildClient();
 
-/** Publicly viewable URL for a Drive file id. */
+/**
+ * Publicly embeddable URL for a Drive image file id.
+ *
+ * The old `uc?id=` endpoint now 403s when loaded from an <img> tag (Drive
+ * blocks hotlinking / interstitials it). The `thumbnail` endpoint is the
+ * supported way to embed a public Drive image and takes a size hint
+ * (`sz=w<width>`) so we serve a reasonably sized asset, not the original.
+ */
 export const drivePublicUrl = (fileId: string): string =>
-  `https://drive.google.com/uc?id=${fileId}`;
+  `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`;

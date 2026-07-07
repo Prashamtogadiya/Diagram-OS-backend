@@ -10,6 +10,7 @@ import { versionRepository } from '../repositories/version.repository';
 import { invitationRepository } from '../repositories/invitation.repository';
 import { notificationRepository } from '../repositories/notification.repository';
 import { userRepository } from '../repositories/user.repository';
+import { uploadService } from './upload.service';
 import { ApiError } from '../utils/apiError';
 import { emailTemplate } from '../utils/email';
 import { enqueueEmail } from '../jobs/queue';
@@ -81,6 +82,21 @@ export const boardService = {
     const board = await boardRepository.updateById(boardId, updates);
     if (!board) throw ApiError.notFound('Board not found');
     await boardRepository.pushActivity(boardId, userId, 'updated board settings');
+    return toBoardDto(board, userId);
+  },
+
+  /** Upload a new thumbnail image to Google Drive and attach it to the board. */
+  async updateThumbnail(
+    boardId: string,
+    userId: string,
+    buffer: Buffer,
+    mimeType: string,
+  ): Promise<BoardDto> {
+    await assertAccess(boardId, userId, 'editor');
+    const url = await uploadService.uploadImage(buffer, mimeType, `board-thumb-${boardId}-${Date.now()}`);
+    const board = await boardRepository.updateById(boardId, { thumbnailUrl: url });
+    if (!board) throw ApiError.notFound('Board not found');
+    await boardRepository.pushActivity(boardId, userId, 'updated thumbnail');
     return toBoardDto(board, userId);
   },
 
