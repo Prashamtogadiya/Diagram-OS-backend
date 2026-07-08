@@ -21,6 +21,11 @@ export const fileController = {
     res.setHeader('Content-Type', mimeType);
     // Immutable per file id (uploads mint a fresh id), so cache hard.
     res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // SVG uploads are allowed and SVG can carry <script>. Rendered via
+    // <img> that's inert, but opened directly this response would execute
+    // in our origin — the sandbox CSP keeps it displayable yet scriptless.
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
 
     stream.on('error', () => {
       if (!res.headersSent) res.status(404).json({ success: false, message: 'Image not found' });

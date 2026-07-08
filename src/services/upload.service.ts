@@ -35,15 +35,26 @@ export const uploadService = {
    * Open a read stream for a stored Drive file. Runs server-side with the
    * OAuth credentials, so it never hits the 401/403 that hot-linking the
    * public Drive URL from an <img> does.
+   *
+   * The proxy runs with the service account's full Drive access, so it
+   * must not become an open reader for that whole account: only images
+   * are served, and when an upload folder is configured only files inside
+   * it qualify.
    */
   async streamImage(fileId: string): Promise<{ stream: Readable; mimeType: string }> {
     if (!drive) throw ApiError.unavailable('File storage is not configured (Google Drive)');
+
+    const meta = await drive.files.get({ fileId, fields: 'mimeType, parents' });
+    const mimeType = meta.data.mimeType ?? '';
+    if (!mimeType.startsWith('image/')) throw ApiError.notFound('Image not found');
+    if (env.googleDrive.folderId && !(meta.data.parents ?? []).includes(env.googleDrive.folderId)) {
+      throw ApiError.notFound('Image not found');
+    }
 
     const res = await drive.files.get(
       { fileId, alt: 'media' },
       { responseType: 'stream' },
     );
-    const mimeType = (res.headers['content-type'] as string | undefined) ?? 'image/jpeg';
     return { stream: res.data as unknown as Readable, mimeType };
   },
 };

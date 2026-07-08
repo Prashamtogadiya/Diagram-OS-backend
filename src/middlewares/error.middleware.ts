@@ -4,6 +4,7 @@
  * message; unexpected ones are logged and masked in production.
  */
 import type { NextFunction, Request, Response } from 'express';
+import { Error as MongooseError } from 'mongoose';
 import { ApiError } from '../utils/apiError';
 import { logger } from '../config/logger';
 import { env } from '../config/env';
@@ -20,6 +21,12 @@ export const errorHandler = (
 ): void => {
   if (err instanceof ApiError) {
     res.status(err.statusCode).json({ success: false, message: err.message });
+    return;
+  }
+
+  // A malformed ObjectId in a route param is a client error, not a crash.
+  if (err instanceof MongooseError.CastError) {
+    res.status(400).json({ success: false, message: 'Invalid id' });
     return;
   }
 

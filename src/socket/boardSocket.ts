@@ -33,6 +33,7 @@ const colorFor = (userId: string): string => {
 
 export const registerBoardHandlers = (io: Server, socket: AuthedSocket): void => {
   let joinedBoard: string | null = null;
+  let joinedRole: 'viewer' | 'editor' | 'owner' | null = null;
 
   const leaveBoard = (): void => {
     if (!joinedBoard) return;
@@ -43,6 +44,7 @@ export const registerBoardHandlers = (io: Server, socket: AuthedSocket): void =>
     socket.to(room(joinedBoard)).emit('presence:left', { socketId: socket.id, userId: socket.userId });
     socket.leave(room(joinedBoard));
     joinedBoard = null;
+    joinedRole = null;
   };
 
   socket.on('board:join', (boardId: string) => {
@@ -52,9 +54,10 @@ export const registerBoardHandlers = (io: Server, socket: AuthedSocket): void =>
     // or guesses a board id could join its room and see live cursors and
     // edits, bypassing the REST API's own access control entirely.
     void assertAccess(boardId, socket.userId)
-      .then(() => {
+      .then(({ role }) => {
         leaveBoard();
         joinedBoard = boardId;
+        joinedRole = role;
         socket.join(room(boardId));
 
         const members = presence.get(boardId) ?? new Map<string, PresenceUser>();
@@ -78,16 +81,21 @@ export const registerBoardHandlers = (io: Server, socket: AuthedSocket): void =>
   socket.on('board:leave', leaveBoard);
 
   // ── Relay events (broadcast to everyone else in the room) ──
-  const relay = (event: string): void => {
+  // `editorOnly` mirrors the REST layer's role checks: a viewer's REST
+  // writes are rejected with 403, so their socket relays of the same
+  // mutations must not reach peers' canvases either.
+  const relay = (event: string, editorOnly = false): void => {
     socket.on(event, (payload: unknown) => {
-      if (joinedBoard) socket.to(room(joinedBoard)).emit(event, payload);
+      if (!joinedBoard) return;
+      if (editorOnly && joinedRole === 'viewer') return;
+      socket.to(room(joinedBoard)).emit(event, payload);
     });
   };
 
   relay('cursor:move'); // { x, y, socketId }
-  relay('element:upsert'); // { elements: CanvasElement[] }
-  relay('element:delete'); // { ids: string[] }
-  relay('board:locked'); // { isLocked }
+  relay('element:upsert', true); // { elements: CanvasElement[] }
+  relay('element:delete', true); // { ids: string[] }
+  relay('board:locked', true); // { isLocked }
   relay('typing'); // { elementId, socketId }
   relay('comment:new'); // populated comment
   relay('comment:update'); // populated comment (moved / resolved)

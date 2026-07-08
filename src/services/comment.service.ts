@@ -58,10 +58,13 @@ export const commentService = {
     isResolved: boolean,
   ): Promise<IComment> {
     await assertAccess(boardId, userId);
-    const comment = await commentRepository.updateById(commentId, { isResolved });
-    if (!comment || comment.board.toString() !== boardId) {
-      throw ApiError.notFound('Comment not found');
-    }
+    // Scoped to the board in the filter — a commentId belonging to another
+    // board must never be touched, even transiently.
+    const comment = await commentRepository.updateOne(
+      { _id: commentId, board: boardId },
+      { isResolved },
+    );
+    if (!comment) throw ApiError.notFound('Comment not found');
     return comment;
   },
 
@@ -74,10 +77,11 @@ export const commentService = {
     y: number,
   ): Promise<IComment> {
     await assertAccess(boardId, userId, 'editor');
-    const comment = await commentRepository.updateById(commentId, { x, y });
-    if (!comment || comment.board.toString() !== boardId) {
-      throw ApiError.notFound('Comment not found');
-    }
+    const comment = await commentRepository.updateOne(
+      { _id: commentId, board: boardId },
+      { x, y },
+    );
+    if (!comment) throw ApiError.notFound('Comment not found');
     return comment;
   },
 

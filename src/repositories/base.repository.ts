@@ -27,6 +27,10 @@ export class BaseRepository<T> {
     return this.model.findByIdAndUpdate(id, update, { new: true }).exec();
   }
 
+  updateOne(filter: FilterQuery<T>, update: UpdateQuery<T>): Promise<T | null> {
+    return this.model.findOneAndUpdate(filter, update, { new: true }).exec();
+  }
+
   async deleteById(id: string): Promise<void> {
     await this.model.findByIdAndDelete(id).exec();
   }
