@@ -22,7 +22,7 @@ export const env = {
   port: Number(optional('PORT', '5000')),
   clientUrl: optional('CLIENT_URL', 'http://localhost:5173'),
 
-  mongoUri: optional('MONGODB_URI', 'mongodb://127.0.0.1:27017/diagramos'),
+  mongoUri: optional('MONGODB_URI', 'mongodb://127.0.0.1:27017/elemenz'),
   redisUrl: optional('REDIS_URL'),
 
   jwt: {
@@ -50,7 +50,7 @@ export const env = {
     port: Number(optional('SMTP_PORT', '587')),
     user: optional('SMTP_USER'),
     pass: optional('SMTP_PASS'),
-    from: optional('EMAIL_FROM', 'DiagramOS <no-reply@diagramos.dev>'),
+    from: optional('EMAIL_FROM', 'Elemenz <no-reply@elemenz.dev>'),
     get enabled(): boolean {
       return Boolean(this.host && this.user);
     },

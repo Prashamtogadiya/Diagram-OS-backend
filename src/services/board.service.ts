@@ -204,7 +204,7 @@ export const boardService = {
     // invite that already succeeded in the database.
     await enqueueEmail({
       to: email,
-      subject: `${inviterName} invited you to "${board.name}" on DiagramOS`,
+      subject: `${inviterName} invited you to "${board.name}" on Elemenz`,
       html: emailTemplate(
         "You've been invited",
         `${inviterName} invited you to collaborate on "${board.name}" as ${role}. Sign in — or create a free account — with this email address (${email}) to open it.`,

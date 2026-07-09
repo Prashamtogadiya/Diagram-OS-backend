@@ -21,7 +21,7 @@ const bootstrap = async (): Promise<void> => {
   createSocketServer(server);
 
   server.listen(env.port, () => {
-    logger.info(`DiagramOS API listening on http://localhost:${env.port}`);
+    logger.info(`Elemenz API listening on http://localhost:${env.port}`);
   });
 
   const shutdown = async (signal: string): Promise<void> => {

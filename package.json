@@ -1,7 +1,7 @@
 {
-  "name": "diagramos-server",
+  "name": "elemenz-server",
   "version": "1.0.0",
-  "description": "DiagramOS API server — REST + Socket.io backend for the engineering whiteboard workspace",
+  "description": "Elemenz API server — REST + Socket.io backend for the engineering whiteboard workspace",
   "type": "commonjs",
   "main": "dist/index.js",
   "scripts": {

@@ -50,7 +50,7 @@ const sendVerificationEmail = async (user: IUser): Promise<void> => {
   const url = `${env.clientUrl}/verify-email?token=${token}`;
   await enqueueEmail({
     to: user.email,
-    subject: 'Verify your DiagramOS email',
+    subject: 'Verify your Elemenz email',
     html: emailTemplate('Verify your email', 'Confirm your address to unlock your workspace.', url, 'Verify email'),
   });
 };
@@ -134,7 +134,7 @@ export const authService = {
     const url = `${env.clientUrl}/reset-password?token=${token}`;
     await enqueueEmail({
       to: user.email,
-      subject: 'Reset your DiagramOS password',
+      subject: 'Reset your Elemenz password',
       html: emailTemplate('Reset password', 'Choose a new password for your account.', url, 'Reset password'),
     });
   },
