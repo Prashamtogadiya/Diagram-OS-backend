@@ -35,7 +35,12 @@ export type ElementType =
   | 'code'
   | 'node'
   | 'table'
-  | 'connector';
+  | 'connector'
+  | 'flow-process'
+  | 'flow-decision'
+  | 'flow-terminator'
+  | 'flow-io'
+  | 'swimlane';
 
 /**
  * Persisted canvas element. `data` carries type-specific fields
