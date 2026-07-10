@@ -10,8 +10,12 @@ import { uploadImage } from '../middlewares/upload.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import {
   boardIdRule,
+  removeMemberRules,
   createBoardRules,
   updateBoardRules,
+  archiveRules,
+  invitationIdRule,
+  respondInvitationRules,
   inviteRules,
   syncSceneRules,
   createCommentRules,
@@ -25,7 +29,7 @@ export const boardRoutes = Router();
 // Public: lets the /invite/:id landing page show "You're invited to X by
 // Y" before the visitor has signed in. Registered ahead of the blanket
 // requireAuth below so this one route alone skips it.
-boardRoutes.get('/invitations/:invitationId/preview', boardController.previewInvitation);
+boardRoutes.get('/invitations/:invitationId/preview', validate(invitationIdRule), boardController.previewInvitation);
 
 boardRoutes.use(requireAuth);
 
@@ -42,15 +46,15 @@ boardRoutes.post(
   uploadImage.single('thumbnail'),
   boardController.uploadThumbnail,
 );
-boardRoutes.post('/:boardId/archive', validate(boardIdRule), boardController.archive);
+boardRoutes.post('/:boardId/archive', validate(archiveRules), boardController.archive);
 boardRoutes.post('/:boardId/star', validate(boardIdRule), boardController.star);
 boardRoutes.post('/:boardId/duplicate', validate(boardIdRule), boardController.duplicate);
 
 // Sharing
 boardRoutes.post('/:boardId/invite', validate(inviteRules), boardController.invite);
 boardRoutes.get('/invitations/me', boardController.myInvitations);
-boardRoutes.post('/invitations/:invitationId/respond', boardController.respondToInvitation);
-boardRoutes.delete('/:boardId/members/:memberId', validate(boardIdRule), boardController.removeMember);
+boardRoutes.post('/invitations/:invitationId/respond', validate(respondInvitationRules), boardController.respondToInvitation);
+boardRoutes.delete('/:boardId/members/:memberId', validate(removeMemberRules), boardController.removeMember);
 
 // Scene
 boardRoutes.get('/:boardId/elements', validate(boardIdRule), boardController.getScene);

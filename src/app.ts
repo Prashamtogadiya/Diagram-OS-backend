@@ -15,6 +15,11 @@ import { errorHandler, notFoundHandler } from './middlewares/error.middleware';
 export const createApp = (): express.Express => {
   const app = express();
 
+  // Behind a reverse proxy (nginx / load balancer) the client IP arrives in
+  // X-Forwarded-For; without this the rate limiter would key every request
+  // on the proxy's IP and throttle all users as one.
+  if (env.isProduction) app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(cors({ origin: env.clientUrl, credentials: true }));
   app.use(compression());

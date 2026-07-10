@@ -23,19 +23,31 @@ const connection = redis as unknown as ConnectionOptions | null;
 
 const emailQueue = connection ? new Queue<EmailJobData>('email', { connection }) : null;
 
+let emailWorker: Worker<EmailJobData> | null = null;
+
 export const startWorkers = (): void => {
   if (!connection) return;
-  const worker = new Worker<EmailJobData>(
+  emailWorker = new Worker<EmailJobData>(
     'email',
     async (job) => {
       await sendEmail(job.data);
     },
     { connection },
   );
-  worker.on('failed', (job, err) => {
+  emailWorker.on('failed', (job, err) => {
     logger.error('Email job failed', { to: job?.data.to, attempt: job?.attemptsMade, error: err.message });
   });
   logger.info('BullMQ workers started');
+};
+
+/** Stop accepting jobs and finish in-flight ones (graceful shutdown). */
+export const stopWorkers = async (): Promise<void> => {
+  try {
+    await emailWorker?.close();
+    emailWorker = null;
+  } catch (err) {
+    logger.warn('Worker close failed', { error: (err as Error).message });
+  }
 };
 
 /**

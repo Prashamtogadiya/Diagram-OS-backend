@@ -6,6 +6,11 @@ import { body, param, query } from 'express-validator';
 
 export const boardIdRule = [param('boardId').isMongoId().withMessage('Invalid board id')];
 
+export const removeMemberRules = [
+  ...boardIdRule,
+  param('memberId').isMongoId().withMessage('Invalid member id'),
+];
+
 export const createBoardRules = [
   body('name').trim().isLength({ min: 1, max: 120 }).withMessage('Name is required (max 120 chars)'),
   body('description').optional().isLength({ max: 500 }),
@@ -22,6 +27,18 @@ export const updateBoardRules = [
   body('isLocked').optional().isBoolean(),
 ];
 
+export const archiveRules = [
+  ...boardIdRule,
+  body('archived').isBoolean().withMessage('archived must be a boolean'),
+];
+
+export const invitationIdRule = [param('invitationId').isMongoId().withMessage('Invalid invitation id')];
+
+export const respondInvitationRules = [
+  ...invitationIdRule,
+  body('accept').isBoolean().withMessage('accept must be a boolean'),
+];
+
 export const inviteRules = [
   ...boardIdRule,
   body('email').isEmail().withMessage('Valid email required').normalizeEmail(),
@@ -30,7 +47,7 @@ export const inviteRules = [
 
 export const syncSceneRules = [
   ...boardIdRule,
-  body('elements').isArray().withMessage('elements must be an array'),
+  body('elements').isArray({ max: 20000 }).withMessage('elements must be an array (max 20000)'),
   body('elements.*.id').isString().notEmpty(),
   body('elements.*.type').isString().notEmpty(),
 ];
@@ -43,6 +60,7 @@ export const createCommentRules = [
   body('x').optional().isNumeric(),
   body('y').optional().isNumeric(),
   body('mentions').optional().isArray({ max: 20 }),
+  body('mentions.*').isMongoId().withMessage('Invalid mention id'),
 ];
 
 export const moveCommentRules = [

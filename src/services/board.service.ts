@@ -142,8 +142,12 @@ export const boardService = {
       commentRepository.deleteMany({ board: boardId }),
       versionRepository.deleteMany({ board: boardId }),
       invitationRepository.deleteMany({ board: boardId }),
+      // Notifications deep-link to the board; left behind they would 404
+      // in every recipient's feed forever.
+      notificationRepository.deleteMany({ board: boardId }),
       boardRepository.deleteById(boardId),
     ]);
+    logger.info('Board deleted', { board: boardId, by: userId });
   },
 
   /**
@@ -229,10 +233,21 @@ export const boardService = {
       throw ApiError.forbidden(`This invitation was sent to ${invitation.email} — sign in with that email to accept it`);
     }
 
+    // The board can be deleted between invite and accept; without this the
+    // invite would be consumed and the caller routed to a dead board id.
+    const board = await boardRepository.findById(invitation.board.toString());
+    if (!board) {
+      await invitationRepository.deleteById(invitationId);
+      throw ApiError.notFound('This board no longer exists');
+    }
+
     invitation.status = accept ? 'accepted' : 'declined';
     await invitation.save();
 
-    if (accept) {
+    // $addToSet compares the whole { user, role } subdocument, so a user
+    // who is already a member under a different role would be added twice.
+    // Skip the write when they already hold any role on the board.
+    if (accept && !roleOn(board, userId)) {
       await boardRepository.updateById(invitation.board.toString(), {
         $addToSet: { members: { user: user._id, role: invitation.role } },
       });

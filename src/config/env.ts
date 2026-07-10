@@ -16,10 +16,19 @@ const required = (key: string): string => {
 /** Read an optional variable, empty string treated as absent. */
 const optional = (key: string, fallback = ''): string => process.env[key] || fallback;
 
+/** Read a numeric variable; throw at boot on garbage instead of running with NaN. */
+const numeric = (key: string, fallback: number): number => {
+  const raw = process.env[key];
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) throw new Error(`Environment variable ${key} must be a number, got "${raw}"`);
+  return value;
+};
+
 export const env = {
   nodeEnv: optional('NODE_ENV', 'development'),
   isProduction: optional('NODE_ENV') === 'production',
-  port: Number(optional('PORT', '5000')),
+  port: numeric('PORT', 5000),
   clientUrl: optional('CLIENT_URL', 'http://localhost:5173'),
 
   mongoUri: optional('MONGODB_URI', 'mongodb://127.0.0.1:27017/elemenz'),
@@ -47,7 +56,7 @@ export const env = {
 
   smtp: {
     host: optional('SMTP_HOST'),
-    port: Number(optional('SMTP_PORT', '587')),
+    port: numeric('SMTP_PORT', 587),
     user: optional('SMTP_USER'),
     pass: optional('SMTP_PASS'),
     from: optional('EMAIL_FROM', 'Elemenz <no-reply@elemenz.dev>'),

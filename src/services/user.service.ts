@@ -27,7 +27,11 @@ export const userService = {
   },
 
   async search(query: string): Promise<UserDto[]> {
-    const users = await userRepository.searchByNameOrEmail(query);
+    // An empty/one-char query would regex-match essentially every account —
+    // useless for the mention picker and a needless user-enumeration surface.
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const users = await userRepository.searchByNameOrEmail(q);
     return users.map(toUserDto);
   },
 };

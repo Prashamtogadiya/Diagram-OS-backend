@@ -22,6 +22,18 @@ export const commentService = {
   ): Promise<IComment> {
     const { board } = await assertAccess(boardId, userId);
 
+    // Mention ids come from the client picker; a malformed id would throw
+    // a BSONError (500) from `new Types.ObjectId` — drop them instead.
+    const mentions = (input.mentions ?? []).filter((id) => Types.ObjectId.isValid(id));
+
+    // A reply must target a top-level comment on this same board.
+    if (input.parent) {
+      const parent = await commentRepository.findById(input.parent);
+      if (!parent || parent.board.toString() !== boardId) {
+        throw ApiError.badRequest('Parent comment not found on this board');
+      }
+    }
+
     const comment = await commentRepository.create({
       board: new Types.ObjectId(boardId),
       author: new Types.ObjectId(userId),
@@ -31,11 +43,11 @@ export const commentService = {
       x: input.parent ? undefined : input.x,
       y: input.parent ? undefined : input.y,
       body: input.body,
-      mentions: (input.mentions ?? []).map((id) => new Types.ObjectId(id)),
+      mentions: mentions.map((id) => new Types.ObjectId(id)),
     });
 
     await Promise.all(
-      (input.mentions ?? [])
+      mentions
         .filter((id) => id !== userId)
         .map((id) =>
           notificationRepository.create({
